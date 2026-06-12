@@ -1,0 +1,298 @@
+openapi: 3.0.3
+info:
+  title: EAI Cinema Ticket Booking API
+  description: API Documentation for the Online Cinema Ticket Booking Microservices Integration.
+  version: 1.0.0
+servers:
+  - url: http://localhost:8000
+    description: API Gateway (Nginx)
+paths:
+  /schedules:
+    get:
+      summary: Retrieve all movie schedules
+      tags:
+        - Schedule Service
+      responses:
+        '200':
+          description: A list of schedules
+          content:
+            application/json:
+              example:
+                - id: 1
+                  movie_title: "Doctor Strange in the Multiverse of Madness"
+                  showtime: "2026-06-15T14:00:00"
+                  studio: "Studio 1"
+                  base_price: 50000.0
+    post:
+      summary: Create a new movie schedule
+      tags:
+        - Schedule Service
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - movie_title
+                - showtime
+                - studio
+                - base_price
+              properties:
+                movie_title:
+                  type: string
+                showtime:
+                  type: string
+                  format: date-time
+                studio:
+                  type: string
+                base_price:
+                  type: number
+            example:
+              movie_title: "Top Gun: Maverick"
+              showtime: "2026-06-15T20:00:00"
+              studio: "Studio 1"
+              base_price: 60000.0
+      responses:
+        '201':
+          description: Schedule created
+          content:
+            application/json:
+              example:
+                id: 4
+                movie_title: "Top Gun: Maverick"
+                showtime: "2026-06-15T20:00:00"
+                studio: "Studio 1"
+                base_price: 60000.0
+
+  /bookings:
+    get:
+      summary: Retrieve all booking records
+      tags:
+        - Booking Service
+      responses:
+        '200':
+          description: A list of bookings
+          content:
+            application/json:
+              example:
+                - id: "7caf9222-7f7a-4cac-8f32-12f90e3f6352"
+                  schedule_id: 1
+                  customer_name: "John Doe"
+                  seat_number: "A1,A2"
+                  total_price: 100000.0
+                  status: "PAID"
+                  created_at: "2026-06-12T10:41:23"
+    post:
+      summary: Place a new booking (starts EAI flow)
+      tags:
+        - Booking Service
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - schedule_id
+                - customer_name
+                - seat_number
+              properties:
+                schedule_id:
+                  type: integer
+                customer_name:
+                  type: string
+                seat_number:
+                  type: string
+                  description: Comma-separated seat list
+            example:
+              schedule_id: 1
+              customer_name: "John Doe"
+              seat_number: "A1,A2"
+      responses:
+        '201':
+          description: Booking created as PENDING
+          content:
+            application/json:
+              example:
+                id: "7caf9222-7f7a-4cac-8f32-12f90e3f6352"
+                schedule_id: 1
+                customer_name: "John Doe"
+                seat_number: "A1,A2"
+                total_price: 100000.0
+                status: "PENDING"
+                created_at: "2026-06-12T10:41:23"
+
+  /bookings/{id}:
+    get:
+      summary: Retrieve specific booking details
+      tags:
+        - Booking Service
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Booking details
+          content:
+            application/json:
+              example:
+                id: "7caf9222-7f7a-4cac-8f32-12f90e3f6352"
+                schedule_id: 1
+                customer_name: "John Doe"
+                seat_number: "A1,A2"
+                total_price: 100000.0
+                status: "PAID"
+                created_at: "2026-06-12T10:41:23"
+
+  /payments:
+    get:
+      summary: Retrieve all payment logs
+      tags:
+        - Payment Service
+      responses:
+        '200':
+          description: A list of payments
+          content:
+            application/json:
+              example:
+                - id: "a3cb5722-da27-437f-a4a0-6c60adf76242"
+                  booking_id: "7caf9222-7f7a-4cac-8f32-12f90e3f6352"
+                  amount: 100000.0
+                  status: "SUCCESS"
+                  transaction_time: "2026-06-12T10:41:25"
+
+  /payments/{id}:
+    get:
+      summary: Retrieve specific payment transaction details
+      tags:
+        - Payment Service
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Payment details
+          content:
+            application/json:
+              example:
+                id: "a3cb5722-da27-437f-a4a0-6c60adf76242"
+                booking_id: "7caf9222-7f7a-4cac-8f32-12f90e3f6352"
+                amount: 100000.0
+                status: "SUCCESS"
+                transaction_time: "2026-06-12T10:41:25"
+
+  /seats:
+    get:
+      summary: Retrieve seat list
+      tags:
+        - Seat Mgmt Service
+      parameters:
+        - name: schedule_id
+          in: query
+          required: false
+          schema:
+            type: integer
+          description: Optional filter by schedule ID
+      responses:
+        '200':
+          description: Seat layouts
+          content:
+            application/json:
+              example:
+                - id: 1
+                  schedule_id: 1
+                  seat_number: "A1"
+                  status: "RESERVED"
+                  booking_id: "7caf9222-7f7a-4cac-8f32-12f90e3f6352"
+                  updated_at: "2026-06-12T10:41:29"
+
+  /seats/check:
+    get:
+      summary: Verify if seats are available
+      tags:
+        - Seat Mgmt Service
+      parameters:
+        - name: schedule_id
+          in: query
+          required: true
+          schema:
+            type: integer
+        - name: seats
+          in: query
+          required: true
+          schema:
+            type: string
+          description: Comma-separated seat list (e.g. A1,A2)
+      responses:
+        '200':
+          description: Verification response
+          content:
+            application/json:
+              example:
+                available: true
+                message: "All seats are available"
+
+  /notifications:
+    get:
+      summary: Retrieve all notification logs
+      tags:
+        - Notification Service
+      responses:
+        '200':
+          description: A list of notifications
+          content:
+            application/json:
+              example:
+                - id: "827492d7-1f1e-4969-8a1c-a4fcfe35ce5d"
+                  booking_id: "7caf9222-7f7a-4cac-8f32-12f90e3f6352"
+                  recipient_email: "john_doe@example.com"
+                  message_xml: "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<eticket>...</eticket>"
+                  status: "SENT"
+                  sent_at: "2026-06-12T10:41:28"
+
+  /notifications/{id}/xml:
+    get:
+      summary: Retrieve raw XML e-ticket for a notification
+      tags:
+        - Notification Service
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Raw XML payload
+          content:
+            application/xml:
+              schema:
+                type: string
+              example: |
+                <?xml version="1.0" encoding="UTF-8"?>
+                <eticket>
+                  <ticket_id>a3cb5722-da27-437f-a4a0-6c60adf76242</ticket_id>
+                  <booking_reference>7caf9222-7f7a-4cac-8f32-12f90e3f6352</booking_reference>
+                  <customer>
+                    <name>John Doe</name>
+                    <email>john_doe@example.com</email>
+                  </customer>
+                  <show>
+                    <movie_title>Doctor Strange in the Multiverse of Madness</movie_title>
+                    <showtime>2026-06-15T14:00:00</showtime>
+                    <studio>Studio 1</studio>
+                  </show>
+                  <seats>A1,A2</seats>
+                  <payment>
+                    <amount_paid>100000.0</amount_paid>
+                    <currency>IDR</currency>
+                    <status>PAID</status>
+                  </payment>
+                </eticket>

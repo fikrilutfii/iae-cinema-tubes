@@ -1,0 +1,216 @@
+version: '3.8'
+
+services:
+  # Message Broker
+  rabbitmq:
+    image: rabbitmq:3-management
+    container_name: rabbitmq
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASS}
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+    networks:
+      - eai_network
+
+  # Databases
+  schedule-db:
+    image: mysql:8.0
+    container_name: schedule-db
+    ports:
+      - "33061:3306"
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      MYSQL_DATABASE: ${SCHEDULE_DB_NAME}
+      MYSQL_USER: ${SCHEDULE_DB_USER}
+      MYSQL_PASSWORD: ${SCHEDULE_DB_PASSWORD}
+    volumes:
+      - schedule_db_data:/var/lib/mysql
+      - ./schedule-service/init.sql:/docker-entrypoint-initdb.d/init.sql
+    networks:
+      - eai_network
+
+  booking-db:
+    image: mysql:8.0
+    container_name: booking-db
+    ports:
+      - "33062:3306"
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      MYSQL_DATABASE: ${BOOKING_DB_NAME}
+      MYSQL_USER: ${BOOKING_DB_USER}
+      MYSQL_PASSWORD: ${BOOKING_DB_PASSWORD}
+    volumes:
+      - booking_db_data:/var/lib/mysql
+      - ./booking-service/init.sql:/docker-entrypoint-initdb.d/init.sql
+    networks:
+      - eai_network
+
+  payment-db:
+    image: mysql:8.0
+    container_name: payment-db
+    ports:
+      - "33063:3306"
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      MYSQL_DATABASE: ${PAYMENT_DB_NAME}
+      MYSQL_USER: ${PAYMENT_DB_USER}
+      MYSQL_PASSWORD: ${PAYMENT_DB_PASSWORD}
+    volumes:
+      - payment_db_data:/var/lib/mysql
+      - ./payment-service/init.sql:/docker-entrypoint-initdb.d/init.sql
+    networks:
+      - eai_network
+
+  seat-db:
+    image: mysql:8.0
+    container_name: seat-db
+    ports:
+      - "33064:3306"
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      MYSQL_DATABASE: ${SEAT_DB_NAME}
+      MYSQL_USER: ${SEAT_DB_USER}
+      MYSQL_PASSWORD: ${SEAT_DB_PASSWORD}
+    volumes:
+      - seat_db_data:/var/lib/mysql
+      - ./seat-management-service/init.sql:/docker-entrypoint-initdb.d/init.sql
+    networks:
+      - eai_network
+
+  notification-db:
+    image: mysql:8.0
+    container_name: notification-db
+    ports:
+      - "33065:3306"
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      MYSQL_DATABASE: ${NOTIFICATION_DB_NAME}
+      MYSQL_USER: ${NOTIFICATION_DB_USER}
+      MYSQL_PASSWORD: ${NOTIFICATION_DB_PASSWORD}
+    volumes:
+      - notification_db_data:/var/lib/mysql
+      - ./notification-service/init.sql:/docker-entrypoint-initdb.d/init.sql
+    networks:
+      - eai_network
+
+  # Services
+  schedule-service:
+    build:
+      context: .
+      dockerfile: schedule-service/Dockerfile
+    container_name: schedule-service
+    ports:
+      - "8001:8001"
+    env_file:
+      - .env
+    depends_on:
+      - schedule-db
+    networks:
+      - eai_network
+
+  booking-service:
+    build:
+      context: .
+      dockerfile: booking-service/Dockerfile
+    container_name: booking-service
+    ports:
+      - "8002:8002"
+    env_file:
+      - .env
+    depends_on:
+      - booking-db
+      - rabbitmq
+    networks:
+      - eai_network
+
+  payment-service:
+    build:
+      context: .
+      dockerfile: payment-service/Dockerfile
+    container_name: payment-service
+    ports:
+      - "8003:8003"
+    env_file:
+      - .env
+    depends_on:
+      - payment-db
+      - rabbitmq
+    networks:
+      - eai_network
+
+  seat-management-service:
+    build:
+      context: .
+      dockerfile: seat-management-service/Dockerfile
+    container_name: seat-management-service
+    ports:
+      - "8004:8004"
+    env_file:
+      - .env
+    depends_on:
+      - seat-db
+      - rabbitmq
+    networks:
+      - eai_network
+
+  notification-service:
+    build:
+      context: .
+      dockerfile: notification-service/Dockerfile
+    container_name: notification-service
+    ports:
+      - "8005:8005"
+    env_file:
+      - .env
+    depends_on:
+      - notification-db
+      - rabbitmq
+    networks:
+      - eai_network
+
+  # Integration Layer - Content-Based Router Service
+  integration-router:
+    build:
+      context: .
+      dockerfile: integration-layer/Dockerfile
+    container_name: integration-router
+    env_file:
+      - .env
+    depends_on:
+      - rabbitmq
+    networks:
+      - eai_network
+
+  # API Gateway (Nginx)
+  nginx:
+    image: nginx:alpine
+    container_name: nginx-gateway
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./nginx/html:/usr/share/nginx/html:ro
+    depends_on:
+      - schedule-service
+      - booking-service
+      - payment-service
+      - seat-management-service
+      - notification-service
+    networks:
+      - eai_network
+
+volumes:
+  rabbitmq_data:
+  schedule_db_data:
+  booking_db_data:
+  payment_db_data:
+  seat_db_data:
+  notification_db_data:
+
+networks:
+  eai_network:
+    driver: bridge

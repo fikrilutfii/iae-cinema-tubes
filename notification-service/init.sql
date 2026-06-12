@@ -1,0 +1,8 @@
+CREATE TABLE IF NOT EXISTS notifications (
+    id VARCHAR(50) PRIMARY KEY,
+    booking_id VARCHAR(50) NOT NULL,
+    recipient_email VARCHAR(100) NOT NULL,
+    message_xml TEXT NOT NULL,
+    status VARCHAR(20) NOT NULL DEFAULT 'SENT',
+    sent_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

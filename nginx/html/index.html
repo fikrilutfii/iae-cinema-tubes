@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EAI Cinema Booking Integration Portal</title>
+    <!-- Modern Premium Font -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=Fira+Code:wght@400;500&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="index.css">
+</head>
+<body>
+    <header class="app-header">
+        <div class="logo-container">
+            <div class="logo-pulse"></div>
+            <h1>EAI Ticket Booking Integration Portal</h1>
+        </div>
+        <div class="badge">RabbitMQ Message Broker Active</div>
+    </header>
+
+    <main class="app-container">
+        <!-- Interactive EIP Flow Diagram -->
+        <section class="card flow-diagram-section hidden">
+            <h2>Microservice Architecture Event Flow</h2>
+            <div class="flow-diagram">
+                <div class="node" id="node-nginx">
+                    <span class="node-icon">🌐</span>
+                    <span class="node-name">Nginx Gateway</span>
+                    <span class="node-port">:8000</span>
+                </div>
+                <div class="flow-arrow">➔</div>
+                <div class="node" id="node-booking">
+                    <span class="node-icon">🎟️</span>
+                    <span class="node-name">Booking Service</span>
+                    <span class="node-port">:8002</span>
+                </div>
+                <div class="flow-arrow">➔</div>
+                <div class="node" id="node-router">
+                    <span class="node-icon">🔀</span>
+                    <span class="node-name">EIP Msg Router</span>
+                    <span class="node-desc">integration.router</span>
+                </div>
+                <div class="flow-arrow">➔</div>
+                <div class="node" id="node-payment">
+                    <span class="node-icon">💳</span>
+                    <span class="node-name">Payment Service</span>
+                    <span class="node-port">:8003</span>
+                </div>
+                <div class="flow-arrow">➔</div>
+                <div class="node" id="node-fanout">
+                    <span class="node-icon">📢</span>
+                    <span class="node-name">Pub-Sub Fanout</span>
+                    <span class="node-desc">payment.success</span>
+                </div>
+            </div>
+            
+            <div class="fanout-branches">
+                <div class="fanout-branch-left">
+                    <div class="vertical-arrow">⬇</div>
+                    <div class="node" id="node-seat">
+                        <span class="node-icon">🪑</span>
+                        <span class="node-name">Seat Mgmt Service</span>
+                        <span class="node-port">:8004</span>
+                    </div>
+                </div>
+                <div class="fanout-branch-right">
+                    <div class="vertical-arrow">⬇</div>
+                    <div class="node" id="node-notification">
+                        <span class="node-icon">✉️</span>
+                        <span class="node-name">Notification Service</span>
+                        <span class="node-port">:8005 (XML)</span>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <div class="grid-2col">
+            <!-- Left Column: Interactive Booking Control -->
+            <div class="column-left">
+                <!-- Schedule selector -->
+                <section class="card">
+                    <h2>1. Select Showtime Schedule</h2>
+                    <div id="schedule-list" class="schedule-grid">
+                        <p class="loading">Loading movie schedules...</p>
+                    </div>
+                </section>
+
+                <!-- Interactive Seat Layout -->
+                <section class="card select-seats-card hidden" id="seat-selection-card">
+                    <h2>2. Choose Available Seats</h2>
+                    <div class="screen-indicator">SCREEN</div>
+                    <div id="seats-grid" class="seats-layout-grid">
+                        <!-- Seats will be loaded here -->
+                    </div>
+                    <div class="legend">
+                        <div class="legend-item"><span class="legend-box available"></span> Available</div>
+                        <div class="legend-item"><span class="legend-box selected"></span> Selected</div>
+                        <div class="legend-item"><span class="legend-box reserved"></span> Reserved</div>
+                    </div>
+                </section>
+
+                <!-- Customer info & book button -->
+                <section class="card booking-form-card hidden" id="booking-form-card">
+                    <h2>3. Customer Information</h2>
+                    <form id="booking-form">
+                        <div class="form-group">
+                            <label for="customer_name">Customer Full Name</label>
+                            <input type="text" id="customer_name" required placeholder="Enter customer name...">
+                        </div>
+                        <div class="booking-summary-row">
+                            <div>Selected Seats: <span id="summary-seats" class="highlight-text">-</span></div>
+                            <div>Total Price: <span id="summary-price" class="highlight-text">0 IDR</span></div>
+                        </div>
+                        <button type="submit" class="btn btn-primary" id="btn-submit-booking">Book Ticket Now</button>
+                    </form>
+                </section>
+            </div>
+
+            <!-- Right Column: Live Event Logs & Database Inspection -->
+            <div class="column-right">
+                <!-- Live Event Logs -->
+                <section class="card logs-card">
+                    <div class="logs-header">
+                        <h2>Live Integration Events Log</h2>
+                        <button class="btn btn-sm btn-outline" id="btn-clear-logs">Clear</button>
+                    </div>
+                    <div id="logs-container" class="logs-display">
+                        <p class="log-entry system-log">[*] Portal initialized. Click "Select Showtime Schedule" to begin testing.</p>
+                    </div>
+                </section>
+
+                <!-- Database States inspector -->
+                <section class="card inspector-card">
+                    <h2>Database States & Messages</h2>
+                    <div class="tab-headers">
+                        <button class="tab-btn active" data-tab="tab-bookings">Bookings DB</button>
+                        <button class="tab-btn" data-tab="tab-payments">Payments DB</button>
+                        <button class="tab-btn" data-tab="tab-seats">Seats DB</button>
+                        <button class="tab-btn" data-tab="tab-notifications">Notifications DB (XML)</button>
+                    </div>
+
+                    <div class="tab-contents">
+                        <!-- Bookings tab -->
+                        <div class="tab-content active" id="tab-bookings">
+                            <div class="table-responsive">
+                                <table>
+                                    <thead>
+                                        <tr>
+                                            <th>Booking ID</th>
+                                            <th>Schedule</th>
+                                            <th>Customer</th>
+                                            <th>Seats</th>
+                                            <th>Price</th>
+                                            <th>Status</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="db-bookings-body">
+                                        <tr><td colspan="6" class="no-data">No data loaded</td></tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+
+                        <!-- Payments tab -->
+                        <div class="tab-content" id="tab-payments">
+                            <div class="table-responsive">
+                                <table>
+                                    <thead>
+                                        <tr>
+                                            <th>Payment ID</th>
+                                            <th>Booking ID</th>
+                                            <th>Amount</th>
+                                            <th>Status</th>
+                                            <th>Timestamp</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="db-payments-body">
+                                        <tr><td colspan="5" class="no-data">No data loaded</td></tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+
+                        <!-- Seats tab -->
+                        <div class="tab-content" id="tab-seats">
+                            <div class="seat-inspect-filter">
+                                <label for="seat-filter-schedule">Filter by Schedule ID:</label>
+                                <select id="seat-filter-schedule">
+                                    <option value="1">Schedule 1</option>
+                                    <option value="2">Schedule 2</option>
+                                    <option value="3">Schedule 3</option>
+                                </select>
+                            </div>
+                            <div class="table-responsive">
+                                <table>
+                                    <thead>
+                                        <tr>
+                                            <th>ID</th>
+                                            <th>Seat No</th>
+                                            <th>Status</th>
+                                            <th>Booking Ref</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="db-seats-body">
+                                        <tr><td colspan="4" class="no-data">No data loaded</td></tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+
+                        <!-- Notifications tab -->
+                        <div class="tab-content" id="tab-notifications">
+                            <div class="table-responsive">
+                                <table>
+                                    <thead>
+                                        <tr>
+                                            <th>ID</th>
+                                            <th>Booking ID</th>
+                                            <th>Recipient</th>
+                                            <th>Status</th>
+                                            <th>Action</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="db-notifications-body">
+                                        <tr><td colspan="5" class="no-data">No data loaded</td></tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+            </div>
+        </div>
+    </main>
+
+    <!-- Modal for XML E-Ticket Preview -->
+    <div id="xml-modal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>XML E-Ticket Viewer (Notification Service)</h3>
+                <span class="close-modal">&times;</span>
+            </div>
+            <div class="modal-body">
+                <p>Format data yang tersimpan di dalam database Notification Service:</p>
+                <pre><code id="xml-display" class="language-xml"></code></pre>
+            </div>
+        </div>
+    </div>
+
+    <script src="index.js"></script>
+</body>
+</html>
